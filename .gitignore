@@ -1,0 +1,13 @@
+.DS_Store
+.gradle/
+.kotlin/
+.idea/
+build/
+dist/
+local.properties
+node_modules/
+xcuserdata/
+*.xcuserstate
+DerivedData/
+.build/
+samples/web/package-lock.json

@@ -1,0 +1,41 @@
+# nl-mgo-shared-core
+
+Kotlin Multiplatform project that builds packages for Android, iOS and web. The code fetches
+`https://jsonplaceholder.typicode.com/posts/1`, parses the response into `Posts` and prints `body`.
+
+HTTP requests go through Ktor, backed by each platform's native library: OkHttp (Android), URLSession (iOS) and fetch (web).
+
+## Building the packages
+
+Requirements: JDK 21, the Android SDK (via `ANDROID_HOME` or `sdk.dir` in `local.properties`), Node.js and, for iOS, a Mac with Xcode.
+
+```bash
+./gradlew allTests packageAll
+```
+
+| Task | Result |
+|---|---|
+| `packageAndroid` | `dist/android`: Maven repository containing `nl.rijksoverheid.mgo:shared-core-android` |
+| `packageIos` | `dist/ios`: Swift package containing `SharedCore.xcframework` |
+| `packageWeb` | `dist/web`: npm tarball of `@minvws/mgo-shared-core` |
+
+If `xcode-select` points to the Command Line Tools, prefix the command with
+`DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer`.
+
+## Samples
+
+The projects in `samples/` are independent of the KMP build and only use the packages in `dist/`.
+Each sample calls `getPost()` and shows the full post on screen.
+Build the packages first, or extract the GitHub artifacts into `dist/android`, `dist/ios` and `dist/web`.
+
+- **Android**: open `samples/android` in Android Studio.
+  Android projects that use the package need Kotlin 2.3 or newer. AGP 9 defaults to 2.2;
+  see `samples/android/build.gradle.kts` for how to override it.
+- **iOS**: open `samples/ios/Sample.xcodeproj` in Xcode.
+- **Web**: `cd samples/web && npm install && npm run dev`.
+  After running `packageWeb` again, run `rm -rf node_modules` first; npm does not always notice a changed tarball with the same version.
+
+## CI
+
+`.github/workflows/build.yml` runs on every push and keeps the packages for 30 days as artifacts named
+`shared-core-<platform>-<sha>`. CI then builds each sample against the matching artifact.

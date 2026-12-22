@@ -1,0 +1,86 @@
+:root {
+  --background: #f3f5f8;
+  --card: #ffffff;
+  --text: #1b1f24;
+  --muted: #5b6572;
+  --accent: #154273;
+  --border: #e1e6ec;
+  --error: #b3261e;
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #101418;
+    --card: #1b2128;
+    --text: #e6eaef;
+    --muted: #a0abb8;
+    --accent: #9ec7f3;
+    --border: #2e3741;
+    --error: #f2b8b5;
+  }
+}
+
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--text);
+  font: 1rem/1.5 system-ui, sans-serif;
+}
+
+main {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 3rem 1rem;
+}
+
+h1 {
+  margin: 0;
+  color: var(--accent);
+  font-size: 2rem;
+  line-height: 1.2;
+}
+
+.subtitle {
+  margin: 0.25rem 0 1.5rem;
+  color: var(--muted);
+}
+
+.card {
+  padding: 0 1.25rem;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+}
+
+.card > p {
+  margin: 1rem 0;
+}
+
+.card dl {
+  margin: 0;
+}
+
+.field {
+  padding: 1rem 0;
+}
+
+.field + .field {
+  border-top: 1px solid var(--border);
+}
+
+dt {
+  color: var(--accent);
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+dd {
+  margin: 0.125rem 0 0;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.error {
+  color: var(--error);
+}
