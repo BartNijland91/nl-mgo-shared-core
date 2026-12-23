@@ -1,7 +1,13 @@
 # nl-mgo-shared-core
 
-Kotlin Multiplatform project that builds packages for Android, iOS and web. The code fetches
-`https://jsonplaceholder.typicode.com/posts/1`, parses the response into `Posts` and prints `body`.
+Kotlin Multiplatform project that builds packages for Android, iOS and web. `FhirClient` fetches
+a patient's medical complaints (FHIR `Condition` resources) from the MGO test environment at
+`https://dvp-proxy.test.mgo.irealisatie.nl/fhir/Condition` and parses them into `Condition` objects.
+
+`FhirClient` takes two values:
+
+- `authorization`: the full `Authorization` header value, including the scheme (such as `Basic`).
+- `dvaTarget`: the encrypted (JWE) `X-MGO-DVA-TARGET` header value.
 
 HTTP requests go through Ktor, backed by each platform's native library: OkHttp (Android), URLSession (iOS) and fetch (web).
 
@@ -25,7 +31,8 @@ If `xcode-select` points to the Command Line Tools, prefix the command with
 ## Samples
 
 The projects in `samples/` are independent of the KMP build and only use the packages in `dist/`.
-Each sample calls `getPost()` and shows the full post on screen.
+Each sample calls `getConditions()` on launch and shows the result on screen. The authorization and DVA target
+for the test environment are hardcoded in the samples.
 Build the packages first, or extract the GitHub artifacts into `dist/android`, `dist/ios` and `dist/web`.
 
 - **Android**: open `samples/android` in Android Studio.

@@ -59,14 +59,15 @@ h1 {
 
 .card dl {
   margin: 0;
-}
-
-.field {
   padding: 1rem 0;
 }
 
-.field + .field {
+.card dl + dl {
   border-top: 1px solid var(--border);
+}
+
+.field + .field {
+  margin-top: 0.5rem;
 }
 
 dt {
@@ -82,5 +83,6 @@ dd {
 }
 
 .error {
+  overflow-wrap: anywhere;
   color: var(--error);
 }

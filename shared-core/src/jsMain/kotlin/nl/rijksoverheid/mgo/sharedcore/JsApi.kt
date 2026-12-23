@@ -7,20 +7,22 @@ import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.promise
 import kotlin.js.Promise
 
-private val client by lazy { PostsClient() }
-
 @JsExport
-class Post internal constructor(
-    val userId: Int,
-    val id: Int,
-    val title: String,
-    val body: String,
+@JsName("Condition")
+class JsCondition internal constructor(
+    val id: String?,
+    val name: String?,
+    val onsetDateTime: String?,
 )
 
 @JsExport
-fun getPost(): Promise<Post> = GlobalScope.promise {
-    client.getPost().let { Post(it.userId, it.id, it.title, it.body) }
-}
+@JsName("FhirClient")
+class JsFhirClient(authorization: String, dvaTarget: String) {
+    private val client = FhirClient(authorization, dvaTarget)
 
-@JsExport
-fun printPost(): Promise<Unit> = GlobalScope.promise { client.printPost() }
+    fun getConditions(): Promise<Array<JsCondition>> = GlobalScope.promise {
+        client.getConditions().map { JsCondition(it.id, it.name, it.onsetDateTime) }.toTypedArray()
+    }
+
+    fun printConditions(): Promise<Unit> = GlobalScope.promise { client.printConditions() }
+}
