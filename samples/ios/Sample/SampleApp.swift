@@ -15,72 +15,178 @@ struct SampleApp: App {
     }
 }
 
+/// The only category with data in this sample.
+private let conditionsCategoryId = "problems"
+
+private let organizationName = "Mocky hospital"
+
+@MainActor
+private final class ConditionsModel: ObservableObject {
+    enum State {
+        case loading
+        case loaded([ZibProblem])
+        case failed(String)
+    }
+
+    @Published private(set) var state = State.loading
+
+    func load() async {
+        guard case .loading = state else { return }
+        do {
+            let client = FhirClient(authorization: authorization, dvaTarget: dvaTarget)
+            let conditions = try await client.getConditions()
+            let problems = try conditions.map { try ZibProblemKt.parseZibProblem(resource: $0) }
+            state = .loaded(problems)
+        } catch {
+            state = .failed("Ophalen mislukt: \(error.localizedDescription)")
+        }
+    }
+}
+
 struct HomeView: View {
-    @State private var fhirJson: String?
-    @State private var problems: [ZibProblem] = []
-    @State private var errorMessage: String?
+    private let groups = HealthCategoriesKt.getHealthCategoryGroups()
 
     var body: some View {
         NavigationView {
-            List {
-                Section {
-                    if let fhirJson {
-                        NavigationLink("Toon FHIR-response") { FhirResponseView(json: fhirJson) }
-                        NavigationLink("Toon alle gegevens") { ProblemsView(problems: problems) }
-                    } else if let errorMessage {
-                        Text(errorMessage).foregroundColor(.red)
-                    } else {
-                        ProgressView().frame(maxWidth: .infinity)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    ForEach(groups, id: \.id) { group in
+                        Text(group.heading)
+                            .font(.title2.bold())
+                            .padding(.top, 12)
+                            .accessibilityAddTraits(.isHeader)
+                        ForEach(group.categories, id: \.id) { category in
+                            if category.id == conditionsCategoryId {
+                                NavigationLink {
+                                    ConditionsView(title: category.heading)
+                                } label: {
+                                    TitleCard(title: category.heading, subtitle: category.shortDescription, showsChevron: true)
+                                }
+                                .buttonStyle(.plain)
+                            } else {
+                                TitleCard(title: category.heading, subtitle: category.shortDescription)
+                            }
+                        }
                     }
-                } header: {
-                    Text("iOS sample · URLSession").textCase(nil)
                 }
+                .padding()
             }
-            .navigationTitle("Shared Core")
+            .background(Color(.systemGroupedBackground).ignoresSafeArea())
+            .navigationTitle("Dossier")
         }
         .navigationViewStyle(.stack)
-        .task {
-            do {
-                let client = FhirClient(authorization: authorization, dvaTarget: dvaTarget)
-                let response = try await client.getConditionsResponse()
-                problems = try response.conditions.map { try ZibProblemKt.parseZibProblem(resource: $0) }
-                fhirJson = response.json
-            } catch {
-                errorMessage = "Ophalen mislukt: \(error.localizedDescription)"
-            }
-        }
     }
 }
 
-private struct FhirResponseView: View {
-    let json: String
+private struct TitleCard: View {
+    let title: String
+    let subtitle: String?
+    var showsChevron = false
+
+    var body: some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.headline).foregroundColor(.brand)
+                if let subtitle {
+                    Text(subtitle).font(.subheadline).foregroundColor(.secondary)
+                }
+            }
+            Spacer()
+            if showsChevron {
+                Image(systemName: "chevron.right").foregroundColor(.secondary).accessibilityHidden(true)
+            }
+        }
+        .padding()
+        .background(Color(.secondarySystemGroupedBackground))
+        .clipShape(RoundedRectangle(cornerRadius: 16))
+        .accessibilityElement(children: .combine)
+    }
+}
+
+private struct ConditionsView: View {
+    let title: String
+    @StateObject private var model = ConditionsModel()
 
     var body: some View {
         ScrollView {
-            Text(json)
-                .font(.caption.monospaced())
-                .textSelection(.enabled)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding()
+            VStack(alignment: .leading, spacing: 12) {
+                switch model.state {
+                case .loading:
+                    ProgressView().frame(maxWidth: .infinity)
+                case let .loaded(problems):
+                    if problems.isEmpty {
+                        Text("Geen gegevens gevonden")
+                    }
+                    ForEach(Array(problems.enumerated()), id: \.offset) { _, problem in
+                        let card = ZibProblemCardKt.zibProblemCard(problem: problem, organizationName: organizationName)
+                        NavigationLink {
+                            SummaryView(problem: problem)
+                        } label: {
+                            TitleCard(title: card.title, subtitle: card.description_, showsChevron: true)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                case let .failed(message):
+                    Text(message).foregroundColor(.red)
+                }
+            }
+            .padding()
         }
-        .navigationTitle("FHIR-response")
+        .background(Color(.systemGroupedBackground).ignoresSafeArea())
+        .navigationTitle(title)
+        // The model is new each time the user opens this screen, so this downloads again.
+        .task { await model.load() }
     }
 }
 
-private struct ProblemsView: View {
-    let problems: [ZibProblem]
+private struct SummaryView: View {
+    let problem: ZibProblem
 
     var body: some View {
+        let summary = ZibProblemSummaryKt.zibProblemSummary(problem: problem, organizationName: organizationName)
         List {
-            if problems.isEmpty {
-                Text("Geen gegevens gevonden")
-            }
-            ForEach(Array(problems.enumerated()), id: \.offset) { _, problem in
-                Section { ProblemFields(problem: problem) }
+            ForEach(Array(summary.children.enumerated()), id: \.offset) { _, group in
+                Section {
+                    ForEach(group.children, id: \.id) { element in
+                        if element is ReferenceLink {
+                            NavigationLink(element.label) { DetailsView(problem: problem) }
+                        } else {
+                            FieldView(label: element.label, value: element.text)
+                        }
+                    }
+                } header: {
+                    if let label = group.label {
+                        Text(label).textCase(nil)
+                    }
+                }
             }
         }
-        .navigationTitle("Alle gegevens")
+        .navigationTitle(summary.label)
     }
+}
+
+private struct FieldView: View {
+    let label: String
+    let value: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text("\(label):")
+                .font(.subheadline.bold())
+                .foregroundColor(.brand)
+            Text(value.flatMap { $0.isEmpty ? nil : $0 } ?? "Niet ingevuld")
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+private struct DetailsView: View {
+    let problem: ZibProblem
+
+    var body: some View {
+        List { ProblemFields(problem: problem) }
+            .navigationTitle("Alle gegevens")
+        }
 }
 
 /// Shows the same fields, labels and order as the MGO web app.
@@ -106,13 +212,7 @@ private struct ProblemFields: View {
 
     var body: some View {
         ForEach(fields, id: \.label) { label, value in
-            VStack(alignment: .leading, spacing: 2) {
-                Text("\(label):")
-                    .font(.subheadline.bold())
-                    .foregroundColor(.brand)
-                Text(value.flatMap { $0.isEmpty ? nil : $0 } ?? "Niet ingevuld")
-            }
-            .accessibilityElement(children: .combine)
+            FieldView(label: label, value: value)
         }
     }
 }

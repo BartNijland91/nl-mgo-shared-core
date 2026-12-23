@@ -1,4 +1,17 @@
-import { FhirClient, type KtList, type MgoCoding, parseZibProblem, type ZibProblem } from "@minvws/mgo-shared-core";
+import {
+  FhirClient,
+  getHealthCategoryGroups,
+  type HealthCategory,
+  type HealthCategoryGroup,
+  type HealthUiGroup,
+  type KtList,
+  type MgoCoding,
+  parseZibProblem,
+  ReferenceLink,
+  type ZibProblem,
+  zibProblemCard,
+  zibProblemSummary,
+} from "@minvws/mgo-shared-core";
 
 // Values for the MGO test environment.
 const AUTHORIZATION = "Basic bWdvOmhlYWx0aHlvdmVyemljaHQ=";
@@ -57,37 +70,107 @@ function problemCard(problem: ZibProblem): HTMLElement {
   );
 }
 
-/** Shows the screen of the current URL hash, so that the browser's back button works. */
-function showScreen(fhirJson: string, problems: ZibProblem[]) {
-  const back = link("back", "#", "Terug");
-  switch (location.hash) {
-    case "#fhir":
-      title.textContent = "FHIR-response";
-      output.replaceChildren(back, element("pre", "card", fhirJson));
-      break;
-    case "#zib":
-      title.textContent = "Alle gegevens";
-      output.replaceChildren(
-        back,
-        ...(problems.length > 0 ? problems.map(problemCard) : [element("p", "", "Geen gegevens gevonden")]),
-      );
-      break;
-    default:
-      title.textContent = "Shared Core";
-      output.replaceChildren(
-        link("button", "#fhir", "Toon FHIR-response"),
-        link("button", "#zib", "Toon alle gegevens"),
-      );
-  }
-  scrollTo(0, 0);
+/** The only category with data in this sample. */
+const CONDITIONS_CATEGORY_ID = "problems";
+
+const ORGANIZATION_NAME = "Mocky hospital";
+
+function titleCard(title: string, subtitle: string | null | undefined, hash?: string): HTMLElement {
+  const card = hash ? link("card title-card", hash, "") : element("div", "card title-card");
+  card.append(element("h3", "", title), ...(subtitle ? [element("p", "", subtitle)] : []));
+  return card;
 }
 
-try {
-  const response = await new FhirClient(AUTHORIZATION, DVA_TARGET).getConditionsResponse();
-  const problems = array(response.conditions).map((condition) => parseZibProblem(condition));
-  const show = () => showScreen(response.json, problems);
-  addEventListener("hashchange", show);
-  show();
-} catch (error) {
-  output.replaceChildren(element("p", "error", `Ophalen mislukt: ${error}`));
+function categoryCard(category: HealthCategory): HTMLElement {
+  const hash = category.id === CONDITIONS_CATEGORY_ID ? "#conditions" : undefined;
+  return titleCard(category.heading, category.shortDescription, hash);
 }
+
+function conditionCard(problem: ZibProblem, index: number): HTMLElement {
+  const card = zibProblemCard(problem, ORGANIZATION_NAME);
+  return titleCard(card.title, card.description, `#summary-${index}`);
+}
+
+function summarySection(group: HealthUiGroup, detailsHash: string): HTMLElement {
+  const elements = array(group.children);
+  const fields = elements.filter((x) => !(x instanceof ReferenceLink)).map((x) => field(x.label, x.text));
+  const links = elements.filter((x) => x instanceof ReferenceLink).map((x) => link("button", detailsHash, x.label));
+  return element(
+    "section",
+    "",
+    ...(group.label ? [element("h2", "", group.label)] : []),
+    ...(fields.length > 0 ? [element("dl", "card", ...fields)] : []),
+    ...links,
+  );
+}
+
+function categorySection(group: HealthCategoryGroup): HTMLElement {
+  return element("section", "", element("h2", "", group.heading), ...array(group.categories).map(categoryCard));
+}
+
+type LoadState =
+  | { type: "loading" }
+  | { type: "loaded"; problems: readonly ZibProblem[] }
+  | { type: "failed"; message: string };
+
+/** Undefined on the home screen, so that opening the conditions downloads them again. */
+let state: LoadState | undefined;
+
+async function load() {
+  const loading: LoadState = { type: "loading" };
+  state = loading;
+  let result: LoadState;
+  try {
+    const conditions = await new FhirClient(AUTHORIZATION, DVA_TARGET).getConditions();
+    const problems = conditions.map((condition) => parseZibProblem(condition));
+    result = { type: "loaded", problems };
+  } catch (error) {
+    result = { type: "failed", message: `Ophalen mislukt: ${error}` };
+  }
+  // Ignore the result if the user has left the screen in the meantime.
+  if (state !== loading) return;
+  state = result;
+  showScreen();
+}
+
+function show(heading: string, ...children: HTMLElement[]) {
+  title.textContent = heading;
+  output.replaceChildren(...children);
+}
+
+/** Shows the screen of the current URL hash, so that the browser's back button works. */
+function showScreen() {
+  // One problem: #summary-<index> or #details-<index>.
+  const [, problemScreen, problemIndex] = /^#(summary|details)-(\d+)$/.exec(location.hash) ?? [];
+  if (!problemScreen && location.hash !== "#conditions") {
+    state = undefined;
+    show("Dossier", ...array(getHealthCategoryGroups()).map(categorySection));
+    return;
+  }
+
+  if (!state) void load();
+  const backHome = link("back", "#", "Terug");
+  const back = link("back", "#conditions", "Terug");
+  const problem = state?.type === "loaded" ? state.problems[Number(problemIndex)] : undefined;
+  if (state?.type === "failed") {
+    show("Medische klachten", backHome, element("p", "error", state.message));
+  } else if (state?.type !== "loaded") {
+    show("Medische klachten", backHome, element("p", "", "Laden…"));
+  } else if (problem && problemScreen === "summary") {
+    const summary = zibProblemSummary(problem, ORGANIZATION_NAME);
+    const sections = array(summary.children).map((group) => summarySection(group, `#details-${problemIndex}`));
+    show(summary.label, back, ...sections);
+  } else if (problem) {
+    show("Alle gegevens", link("back", `#summary-${problemIndex}`, "Terug"), problemCard(problem));
+  } else {
+    const cards = state.problems.map(conditionCard);
+    const emptyMessage = element("p", "", "Geen gegevens gevonden");
+    show("Medische klachten", backHome, ...(cards.length > 0 ? cards : [emptyMessage]));
+  }
+}
+
+addEventListener("hashchange", () => {
+  showScreen();
+  scrollTo(0, 0);
+});
+showScreen();

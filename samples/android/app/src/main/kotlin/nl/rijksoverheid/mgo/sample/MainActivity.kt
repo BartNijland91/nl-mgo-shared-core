@@ -5,7 +5,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -14,7 +14,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -28,6 +28,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -35,16 +36,22 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import nl.rijksoverheid.mgo.sharedcore.FhirClient
+import nl.rijksoverheid.mgo.sharedcore.HealthCategoryGroup
+import nl.rijksoverheid.mgo.sharedcore.HealthUiGroup
 import nl.rijksoverheid.mgo.sharedcore.MgoCodeableConcept
 import nl.rijksoverheid.mgo.sharedcore.MgoCoding
+import nl.rijksoverheid.mgo.sharedcore.ReferenceLink
 import nl.rijksoverheid.mgo.sharedcore.ZibProblem
+import nl.rijksoverheid.mgo.sharedcore.getHealthCategoryGroups
 import nl.rijksoverheid.mgo.sharedcore.parseZibProblem
+import nl.rijksoverheid.mgo.sharedcore.zibProblemCard
+import nl.rijksoverheid.mgo.sharedcore.zibProblemSummary
 
 // Values for the MGO test environment.
 private const val AUTHORIZATION = "Basic bWdvOmhlYWx0aHlvdmVyemljaHQ="
@@ -63,15 +70,21 @@ private val DarkColors = darkColorScheme(
     surfaceContainer = Color(0xFF1B2128),
 )
 
-private enum class Screen(val title: String) {
-    Home("Shared Core"),
-    FhirResponse("FHIR-response"),
-    Problems("Alle gegevens"),
+private enum class Screen(val title: String, val parent: Screen? = null) {
+    Home("Dossier"),
+    Conditions("Medische klachten", Home),
+    Summary("Samenvatting", Conditions),
+    Details("Alle gegevens", Summary),
 }
+
+/** The only category with data in this sample. */
+private const val CONDITIONS_CATEGORY_ID = "problems"
+
+private const val ORGANIZATION_NAME = "Mocky hospital"
 
 private sealed interface LoadState {
     data object Loading : LoadState
-    data class Loaded(val fhirJson: String, val problems: List<ZibProblem>) : LoadState
+    data class Loaded(val problems: List<ZibProblem>) : LoadState
     data class Failed(val message: String?) : LoadState
 }
 
@@ -91,86 +104,137 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun SampleApp() {
-    val state by produceState<LoadState>(LoadState.Loading) {
+    val groups = remember { getHealthCategoryGroups() }
+    var screen by remember { mutableStateOf(Screen.Home) }
+    val state by produceState<LoadState>(LoadState.Loading, screen != Screen.Home) {
+        value = LoadState.Loading
+        // Download each time the user opens the conditions.
+        if (screen == Screen.Home) return@produceState
         value = try {
-            val response = FhirClient(AUTHORIZATION, DVA_TARGET).getConditionsResponse()
-            LoadState.Loaded(response.json, response.conditions.map(::parseZibProblem))
+            val conditions = FhirClient(AUTHORIZATION, DVA_TARGET).getConditions()
+            LoadState.Loaded(conditions.map(::parseZibProblem))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             LoadState.Failed(e.message)
         }
     }
-    var screen by remember { mutableStateOf(Screen.Home) }
-    BackHandler(enabled = screen != Screen.Home) { screen = Screen.Home }
+    var selected by remember { mutableStateOf<ZibProblem?>(null) }
+    val summary = selected?.let { zibProblemSummary(it, ORGANIZATION_NAME) }
+    val goBack = { screen = screen.parent ?: Screen.Home }
+    BackHandler(enabled = screen.parent != null, onBack = goBack)
 
-    when (val current = state) {
-        LoadState.Loading -> ScreenLayout(Screen.Home) {
-            CircularProgressIndicator(modifier = Modifier.align(Alignment.CenterHorizontally))
-        }
-        is LoadState.Failed -> ScreenLayout(Screen.Home) {
-            Text(text = "Ophalen mislukt: ${current.message}", color = MaterialTheme.colorScheme.error)
-        }
-        is LoadState.Loaded -> when (screen) {
-            Screen.Home -> ScreenLayout(screen) {
-                Button(onClick = { screen = Screen.FhirResponse }, modifier = Modifier.fillMaxWidth()) {
-                    Text("Toon FHIR-response")
+    key(screen) {
+        val title = summary?.label.takeIf { screen == Screen.Summary } ?: screen.title
+        ScreenLayout(title, onBack = goBack.takeIf { screen.parent != null }) {
+            val current = state
+            when {
+                screen == Screen.Home -> groups.forEach { group ->
+                    HealthCategorySection(group, onConditionsClick = { screen = Screen.Conditions })
                 }
-                Button(onClick = { screen = Screen.Problems }, modifier = Modifier.fillMaxWidth()) {
-                    Text("Toon alle gegevens")
+                screen == Screen.Summary ->
+                    summary?.children?.forEach { SummaryGroup(it, onDetailsClick = { screen = Screen.Details }) }
+                screen == Screen.Details -> selected?.let { ProblemCard(it) }
+                current is LoadState.Loaded -> ConditionCards(current.problems) {
+                    selected = it
+                    screen = Screen.Summary
                 }
-            }
-            Screen.FhirResponse -> ScreenLayout(screen, onBack = { screen = Screen.Home }) {
-                ContentCard {
-                    SelectionContainer {
-                        Text(
-                            text = current.fhirJson,
-                            style = MaterialTheme.typography.bodySmall,
-                            fontFamily = FontFamily.Monospace,
-                        )
-                    }
-                }
-            }
-            Screen.Problems -> ScreenLayout(screen, onBack = { screen = Screen.Home }) {
-                if (current.problems.isEmpty()) Text("Geen gegevens gevonden")
-                current.problems.forEach { ProblemCard(it) }
+                current is LoadState.Failed ->
+                    Text(text = "Ophalen mislukt: ${current.message}", color = MaterialTheme.colorScheme.error)
+                else -> CircularProgressIndicator(modifier = Modifier.align(Alignment.CenterHorizontally))
             }
         }
     }
 }
 
 @Composable
-private fun ScreenLayout(screen: Screen, onBack: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
+private fun HealthCategorySection(group: HealthCategoryGroup, onConditionsClick: () -> Unit) {
+    SectionTitle(group.heading)
+    group.categories.forEach { category ->
+        TitleCard(
+            title = category.heading,
+            subtitle = category.shortDescription,
+            onClick = onConditionsClick.takeIf { category.id == CONDITIONS_CATEGORY_ID },
+        )
+    }
+}
+
+@Composable
+private fun TitleCard(title: String, subtitle: String?, onClick: (() -> Unit)? = null) {
+    ContentCard(onClick = onClick) {
+        Column {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary,
+            )
+            if (subtitle != null) Text(text = subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+private fun ConditionCards(problems: List<ZibProblem>, onClick: (ZibProblem) -> Unit) {
+    if (problems.isEmpty()) Text("Geen gegevens gevonden")
+    problems.forEach { problem ->
+        val card = zibProblemCard(problem, ORGANIZATION_NAME)
+        TitleCard(title = card.title, subtitle = card.description, onClick = { onClick(problem) })
+    }
+}
+
+@Composable
+private fun SummaryGroup(group: HealthUiGroup, onDetailsClick: () -> Unit) {
+    group.label?.let { SectionTitle(it) }
+    val (links, fields) = group.children.partition { it is ReferenceLink }
+    if (fields.isNotEmpty()) ContentCard { fields.forEach { Field(it.label, it.text) } }
+    links.forEach {
+        Button(onClick = onDetailsClick, modifier = Modifier.fillMaxWidth()) { Text(it.label) }
+    }
+}
+
+@Composable
+private fun SectionTitle(text: String) {
+    Text(
+        text = text,
+        modifier = Modifier.padding(top = 8.dp).semantics { heading() },
+        style = MaterialTheme.typography.titleLarge,
+        fontWeight = FontWeight.Bold,
+    )
+}
+
+@Composable
+private fun ScreenLayout(title: String, onBack: (() -> Unit)?, content: @Composable ColumnScope.() -> Unit) {
     Column(
         modifier = Modifier
-            .verticalScroll(remember(screen) { ScrollState(0) })
+            .verticalScroll(rememberScrollState())
             .safeDrawingPadding()
             .padding(horizontal = 16.dp, vertical = 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         if (onBack != null) TextButton(onClick = onBack) { Text("Terug") }
-        Column {
-            Text(
-                text = screen.title,
-                style = MaterialTheme.typography.headlineLarge,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary,
-            )
-            Text(text = "Android sample · OkHttp", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
+        Text(
+            text = title,
+            style = MaterialTheme.typography.headlineLarge,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.primary,
+        )
         content()
     }
 }
 
 @Composable
-private fun ContentCard(content: @Composable ColumnScope.() -> Unit) {
+private fun ContentCard(onClick: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+                .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
             content = content,
         )

@@ -3,6 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "install-package": "rm -rf node_modules/@minvws/mgo-shared-core && npm install --no-audit --no-fund",
+    "predev": "npm run install-package",
     "dev": "vite",
     "build": "tsc && vite build",
     "preview": "vite preview"

@@ -39,8 +39,10 @@ If `xcode-select` points to the Command Line Tools, prefix the command with
 ## Samples
 
 The projects in `samples/` are independent of the KMP build and only use the packages in `dist/`.
-Each sample calls `getConditionsResponse()` on launch. One button then opens the FHIR response and another
-("Toon alle gegevens") the zibs that `parseZibProblem` makes of it. The authorization and DVA target
+Each sample starts with the categories of `getHealthCategoryGroups()`. The "Medische klachten" card downloads the
+conditions with `getConditions()` and shows a card for each of them, made by `parseZibProblem` and `zibProblemCard`.
+Each card opens the summary made by `zibProblemSummary`, with a link to all fields of the zib.
+The other cards have no data yet. The authorization and DVA target
 for the test environment are hardcoded in the samples.
 Build the packages first, or extract the GitHub artifacts into `dist/android`, `dist/ios` and `dist/web`.
 
@@ -48,8 +50,9 @@ Build the packages first, or extract the GitHub artifacts into `dist/android`, `
   Android projects that use the package need Kotlin 2.3 or newer. AGP 9 defaults to 2.2;
   see `samples/android/build.gradle.kts` for how to override it.
 - **iOS**: open `samples/ios/Sample.xcodeproj` in Xcode.
-- **Web**: `cd samples/web && npm install && npm run dev`.
-  After running `packageWeb` again, run `rm -rf node_modules` first; npm does not always notice a changed tarball with the same version.
+- **Web**: `cd samples/web && npm run dev`. This installs the package from `dist/web`, and installs it again and
+  reloads the page whenever the package is rebuilt. To rebuild it on every change in the Kotlin code, run
+  `./gradlew packageWeb --continuous` in a second terminal.
 
 ## CI
 

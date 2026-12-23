@@ -1,3 +1,5 @@
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.plugin.mpp.apple.XCFramework
 
@@ -101,11 +103,22 @@ val packageWeb = tasks.register<Exec>("packageWeb") {
     description = "Builds an npm tarball in dist/web"
     dependsOn("jsBrowserProductionLibraryDistribution")
     val output = distDir.dir("web").asFile
+    val packed = layout.buildDirectory.dir("webPackage").get().asFile
     workingDir(layout.buildDirectory.dir("dist/js/productionLibrary"))
-    commandLine("npm", "pack", "--pack-destination", output.absolutePath)
+    // A Gradle daemon started by an IDE may have another PATH, so look npm up in the PATH of the caller.
+    val npm = providers.environmentVariable("PATH").get().split(File.pathSeparator)
+        .map { File(it, "npm") }.firstOrNull { it.canExecute() }?.path ?: "npm"
+    commandLine(npm, "pack", "--pack-destination", packed.absolutePath)
     doFirst {
-        output.deleteRecursively()
+        packed.deleteRecursively()
+        packed.mkdirs()
         output.mkdirs()
+    }
+    doLast {
+        val tarball = packed.listFiles()!!.single()
+        // Replace the package in one step, because a running web sample may read it at any moment.
+        Files.move(tarball.toPath(), output.resolve(tarball.name).toPath(), StandardCopyOption.ATOMIC_MOVE)
+        output.listFiles()!!.filter { it.name != tarball.name }.forEach { it.deleteRecursively() }
     }
 }
 
