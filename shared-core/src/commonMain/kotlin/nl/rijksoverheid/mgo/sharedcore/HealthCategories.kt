@@ -22,6 +22,8 @@ data class HealthCategory(
     val id: String,
     val heading: String,
     @SerialName("short_description") val shortDescription: String,
+    /** Whether [FhirClient.getMedicalRecords] returns the records of this category. */
+    val hasRecords: Boolean = false,
 )
 
 private val json = Json { ignoreUnknownKeys = true }
@@ -36,6 +38,7 @@ fun getHealthCategoryGroups(): List<HealthCategoryGroup> =
                 it.copy(
                     heading = healthCategoriesCopy.getValue(it.heading),
                     shortDescription = healthCategoriesCopy.getValue(it.shortDescription),
+                    hasRecords = it.id == "problems",
                 )
             },
         )

@@ -5,8 +5,6 @@ package nl.rijksoverheid.mgo.sharedcore
 import kotlin.js.ExperimentalJsExport
 import kotlin.js.JsExport
 
-private const val ID = "r3.zib_problem"
-
 /** Port of `summary` for `zibProblem` in the MGO web app. */
 @JsExport
 fun zibProblemSummary(problem: ZibProblem, organizationName: String?): HealthUiSchema = HealthUiSchema(
@@ -15,28 +13,28 @@ fun zibProblemSummary(problem: ZibProblem, organizationName: String?): HealthUiS
     children = listOf(
         HealthUiGroup(
             children = listOfNotNull(
-                singleValue("$ID.code", "Aandoening", problem.code?.toDisplayValue()),
+                singleValue("$ZIB_PROBLEM_ID.code", "Aandoening", problem.code?.toDisplayValue()),
                 multipleValues(
-                    "$ID.body_site",
+                    "$ZIB_PROBLEM_ID.body_site",
                     "Locatie in het lichaam",
                     problem.bodySite?.map { MgoCodeableConcept(it.text, it.coding).toDisplayValue() },
                 ),
                 singleValue(
-                    "$ID.clinical_status",
+                    "$ZIB_PROBLEM_ID.clinical_status",
                     "Status",
                     problem.clinicalStatus.problemStatusCodelist?.toDisplayValue(),
                 ),
                 problem.note?.takeIf { it.isNotEmpty() }?.let { notes ->
-                    multipleValues("$ID.note", "Extra uitleg", notes.map { DisplayValue(it.text) })
+                    multipleValues("$ZIB_PROBLEM_ID.note", "Extra uitleg", notes.map { DisplayValue(it.text) })
                 },
             ),
         ),
         HealthUiGroup(
-            id = "summary.$ID.group_period_of_time",
+            id = "summary.$ZIB_PROBLEM_ID.group_period_of_time",
             label = "Periode",
             children = listOf(
-                singleValue("$ID.onset_date_time", "Startdatum", problem.onsetDateTime?.toDisplayValue()),
-                singleValue("$ID.abatement_date_time", "Einddatum", problem.abatementDateTime?.toDisplayValue()),
+                singleValue("$ZIB_PROBLEM_ID.onset_date_time", "Startdatum", problem.onsetDateTime?.toDisplayValue()),
+                singleValue("$ZIB_PROBLEM_ID.abatement_date_time", "Einddatum", problem.abatementDateTime?.toDisplayValue()),
             ),
         ),
         HealthUiGroup(

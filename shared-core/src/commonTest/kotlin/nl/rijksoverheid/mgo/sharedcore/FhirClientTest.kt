@@ -191,4 +191,29 @@ class FhirClientTest {
             client(engine("{}", HttpStatusCode.Unauthorized)).getConditions()
         }
     }
+
+    @Test
+    fun getMedicalRecordsReturnsWhatTheAppsShow() = runTest {
+        val bundle = """{"resourceType":"Bundle","entry":[{"resource":${zibProblemFixtures.first().first}}]}"""
+        val result = client(engine(bundle)).getMedicalRecords()
+        val record = result.records.single()
+
+        assertEquals(null, result.message)
+        assertEquals(HcimCardDetails("Fracture of wrist (disorder)", "Mocky hospital"), record.card)
+        assertEquals(record.card.title, record.summary.label)
+        assertEquals(listOf("Bekijk alle gegevens"), record.summary.children.flatMap { it.links }.map { it.label })
+        assertEquals("Medische klacht", record.details.label)
+    }
+
+    @Test
+    fun getMedicalRecordsReturnsAMessageWithoutRecords() = runTest {
+        assertEquals(
+            HealthRecordsResult(emptyList(), "Geen gegevens gevonden"),
+            client(engine("""{"resourceType":"Bundle"}""")).getMedicalRecords(),
+        )
+
+        val failed = client(engine("{}", HttpStatusCode.Unauthorized)).getMedicalRecords()
+        assertEquals(true, failed.isError)
+        assertEquals(true, failed.message?.startsWith("Ophalen mislukt: "))
+    }
 }

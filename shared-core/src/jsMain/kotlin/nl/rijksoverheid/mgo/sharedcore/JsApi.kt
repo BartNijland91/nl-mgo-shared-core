@@ -9,8 +9,10 @@ import kotlin.js.Promise
 
 @JsExport
 @JsName("FhirClient")
-class JsFhirClient(authorization: String, dvaTarget: String) {
-    private val client = FhirClient(authorization, dvaTarget)
+class JsFhirClient {
+    private val client = FhirClient()
+
+    fun getMedicalRecords(): Promise<HealthRecordsResult> = GlobalScope.promise { client.getMedicalRecords() }
 
     fun getConditions(): Promise<Array<Condition>> = GlobalScope.promise {
         client.getConditions().toTypedArray()

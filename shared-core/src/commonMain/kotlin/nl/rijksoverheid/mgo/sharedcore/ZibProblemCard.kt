@@ -5,6 +5,7 @@ package nl.rijksoverheid.mgo.sharedcore
 import kotlin.js.ExperimentalJsExport
 import kotlin.js.JsExport
 
+internal const val ZIB_PROBLEM_ID = "r3.zib_problem"
 internal const val ZIB_PROBLEM_LABEL = "Medische klacht"
 
 /** What a card in a list of zibs shows. */

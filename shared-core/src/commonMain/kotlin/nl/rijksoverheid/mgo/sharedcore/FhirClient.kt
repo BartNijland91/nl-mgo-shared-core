@@ -6,6 +6,7 @@ import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpHeaders
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -21,18 +22,36 @@ import kotlin.uuid.Uuid
 
 private const val FHIR_BASE_URL = "https://dvp-proxy.test.mgo.irealisatie.nl/fhir"
 
+// Values for the MGO test environment.
+private const val AUTHORIZATION = "Basic bWdvOmhlYWx0aHlvdmVyemljaHQ="
+private const val DVA_TARGET =
+    "eyJhbGciOiAiUlNBLU9BRVAtMjU2IiwgImVuYyI6ICJBMjU2R0NNIn0.kGfK3bfIskucdy1fi8c8XKFlaWclfSf9aDGgV9ayA6vIKU0TSlnWBgt4iFmduD5DDKlYZ6i3rIlrdYeXGaIj38x_qK3IVE8C9-_w7eK5dJYH8jbzsfRZgY2sZOhgkGq3SpE4nrDMqAL4QOpRLG7SnP3rCEAiodXCUt0-f6iHSltcV1xKWP2BQf4-oihVvG3zZTWGQphwIXauL4tZaIdMFkkOmPeDVaaQyL9dy0mdDDxjNjF_dy5Y4VVvzLkVfhk9zwDlQpuBy3vHPr-YhZNowPfixZ1TlqoIpH63x-g-yRjj-numtbDw2z5nhvy5Absf3GTPcWT9ejMQY1sPuyDNJw.A_7fmZMFQycV7u8r.W66e-GQVC6MgMzoajjUhXQOFhuU11adSWEQoTpC4PFnKElFIgL7NBlqYf6zVhjHN7YKRHR6toKiU1CNNiNlXNsSG7QKM_MgORbSuo0KLwea8DC0J1i0AlKXkxiZblYdGCS3-ZXcAwSG4RDZf2z3_hK6qdtnc2_aQv8wFaoFCw9crV5KGT93yle6ApsxRVQSjFDTgju-jXS2vB3bSbw-vxM2uXN72m02Nk_IyX9nwrXw22XdETJTQPL-BOk9LPcb1vtj5VQyv_BTlh6r2U8hJjIJSM3362nlJOGiZnfEXktM.c02sMQZW_l7A90zCQB_Oqw"
+
+/** The name of the healthcare provider in the request below. */
+private const val ORGANIZATION_NAME = "Mocky hospital"
+
 class FhirClient internal constructor(
     engine: HttpClientEngine,
     private val authorization: String,
     private val dvaTarget: String,
 ) {
-    constructor(authorization: String, dvaTarget: String) :
-        this(platformHttpEngine(), authorization, dvaTarget)
+    /** Creates a client for the MGO test environment. */
+    constructor() : this(platformHttpEngine(), AUTHORIZATION, DVA_TARGET)
 
     private val json = Json { ignoreUnknownKeys = true }
 
     private val httpClient = HttpClient(engine) {
         expectSuccess = true
+    }
+
+    /** Fetches the medical complaints as records that are ready to show. Returns failures as a message. */
+    suspend fun getMedicalRecords(): HealthRecordsResult = try {
+        val records = getConditions().map { it.toHealthRecord(ORGANIZATION_NAME) }
+        HealthRecordsResult(records, message = if (records.isEmpty()) "Geen gegevens gevonden" else null)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Throwable) { // Ktor throws an Error, not an Exception, when fetch fails in the browser.
+        HealthRecordsResult(emptyList(), message = "Ophalen mislukt: ${e.message}", isError = true)
     }
 
     /** Fetches the medical complaints. Throws on a network failure, HTTP error status or invalid JSON. */

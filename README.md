@@ -4,10 +4,7 @@ Kotlin Multiplatform project that builds packages for Android, iOS and web. `Fhi
 a patient's medical complaints (FHIR `Condition` resources) from the MGO test environment at
 `https://dvp-proxy.test.mgo.irealisatie.nl/fhir/Condition` and parses them into `Condition` objects.
 
-`FhirClient` takes two values:
-
-- `authorization`: the full `Authorization` header value, including the scheme (such as `Basic`).
-- `dvaTarget`: the encrypted (JWE) `X-MGO-DVA-TARGET` header value.
+The `Authorization` and `X-MGO-DVA-TARGET` header values for the test environment are hardcoded in `FhirClient.kt`.
 
 `Condition` and its data types follow FHIR 3.0 (STU3) and are the same classes on every platform.
 
@@ -39,11 +36,13 @@ If `xcode-select` points to the Command Line Tools, prefix the command with
 ## Samples
 
 The projects in `samples/` are independent of the KMP build and only use the packages in `dist/`.
-Each sample starts with the categories of `getHealthCategoryGroups()`. The "Medische klachten" card downloads the
-conditions with `getConditions()` and shows a card for each of them, made by `parseZibProblem` and `zibProblemCard`.
-Each card opens the summary made by `zibProblemSummary`, with a link to all fields of the zib.
-The other cards have no data yet. The authorization and DVA target
-for the test environment are hardcoded in the samples.
+They only draw and navigate; everything they show comes from the package:
+
+- `getHealthCategoryGroups()`: the categories on the first screen. Only those with `hasRecords` can be opened.
+- `FhirClient.getMedicalRecords()`: downloads the medical complaints and returns a card, summary and details for each,
+  made by `zibProblemCard`, `zibProblemSummary` and `zibProblemDetails`. Without records, it returns a message.
+- `getUiTexts()`: the fixed texts.
+
 Build the packages first, or extract the GitHub artifacts into `dist/android`, `dist/ios` and `dist/web`.
 
 - **Android**: open `samples/android` in Android Studio.
