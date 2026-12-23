@@ -1,0 +1,576 @@
+package nl.rijksoverheid.mgo.sharedcore
+
+// Copied from https://github.com/minvws/nl-mgo-app-web/tree/main/packages/hcim/src/r3/resources/zibProblem/fixtures
+// Each pair is a FHIR resource and the zib that the web app makes of it.
+internal val zibProblemFixtures = listOf(
+    """
+{
+    "resourceType": "Condition",
+    "id": "zib-problem-01",
+    "meta": { "profile": ["http://nictiz.nl/fhir/StructureDefinition/zib-Problem"] },
+    "text": {
+        "status": "extensions",
+        "div": "<div xmlns=\"http://www.w3.org/1999/xhtml\"><table><caption>Aandoening. Subject: Johan XXX_Helleman. Id: 1d1451f3-8fdf-11ec-5384-020000000000 (urn:oid:2.16.840.1.113883.2.4.3.11.999.7.6), Status: actief / onbekend</caption><tfoot><tr><td colspan=\"2\">Gevallen op de kunstijsbaan</td></tr></tfoot><tbody><tr><th>Code</th><td><span title=\"Fracture of wrist (disorder) (31641000146105 - SNOMED CT)\">Fracture of wrist (disorder)</span></td></tr><tr><th>Eerste symptomen</th><td>2001</td></tr><tr><th>Oplossing/remissie</th><td>2002</td></tr></tbody></table></div>"
+    },
+    "identifier": [
+        {
+            "system": "urn:oid:2.16.840.1.113883.2.4.3.11.999.7.6",
+            "value": "1d1451f3-8fdf-11ec-5384-020000000000"
+        }
+    ],
+    "clinicalStatus": "active",
+    "_clinicalStatus": {
+        "extension": [
+            {
+                "url": "http://nictiz.nl/fhir/StructureDefinition/code-specification",
+                "valueCodeableConcept": {
+                    "coding": [
+                        {
+                            "system": "http://snomed.info/sct",
+                            "code": "55561003",
+                            "display": "Active"
+                        }
+                    ]
+                }
+            }
+        ]
+    },
+    "verificationStatus": "unknown",
+    "_verificationStatus": {
+        "extension": [
+            {
+                "url": "http://nictiz.nl/fhir/StructureDefinition/code-specification",
+                "valueCodeableConcept": {
+                    "coding": [
+                        {
+                            "system": "http://hl7.org/fhir/v3/NullFlavor",
+                            "code": "UNK",
+                            "display": "Unknown"
+                        }
+                    ]
+                }
+            }
+        ]
+    },
+    "code": {
+        "coding": [
+            {
+                "system": "http://snomed.info/sct",
+                "code": "31641000146105",
+                "display": "Fracture of wrist (disorder)"
+            }
+        ]
+    },
+    "bodySite": [
+        {
+            "extension": [
+                {
+                    "url": "http://nictiz.nl/fhir/StructureDefinition/BodySite-Qualifier",
+                    "valueCodeableConcept": {
+                        "coding": [
+                            {
+                                "system": "http://snomed.info/sct",
+                                "code": "24028007",
+                                "display": "Right"
+                            }
+                        ]
+                    }
+                }
+            ],
+            "coding": [
+                {
+                    "system": "http://snomed.info/sct",
+                    "code": "361289009",
+                    "display": "Entire wrist region"
+                }
+            ]
+        }
+    ],
+    "subject": { "reference": "Patient/nl-core-patient-01", "display": "Johan XXX_Helleman" },
+    "onsetDateTime": "2001",
+    "abatementDateTime": "2002",
+    "note": [{ "text": "Gevallen op de kunstijsbaan" }]
+}
+""" to """
+{
+    "id": "zib-problem-01",
+    "referenceId": "Condition/zib-problem-01",
+    "resourceType": "Condition",
+    "profile": "http://nictiz.nl/fhir/StructureDefinition/zib-Problem",
+    "fhirVersion": "R3",
+    "identifier": [
+        {
+            "_type": "identifier",
+            "use": null,
+            "system": "urn:oid:2.16.840.1.113883.2.4.3.11.999.7.6",
+            "value": "1d1451f3-8fdf-11ec-5384-020000000000",
+            "type": null
+        }
+    ],
+    "subject": {
+        "_type": "reference",
+        "reference": "Patient/nl-core-patient-01",
+        "display": "Johan XXX_Helleman"
+    },
+    "onsetDateTime": {
+        "_type": "dateTime",
+        "value": "2001"
+    },
+    "asserter": null,
+    "clinicalStatus": {
+        "problemStatusCodelist": {
+            "_ext": true,
+            "_type": "codeableConcept",
+            "text": null,
+            "coding": [
+                {
+                    "code": "55561003",
+                    "display": "Active",
+                    "system": "http://snomed.info/sct",
+                    "userSelected": null
+                }
+            ]
+        }
+    },
+    "verificationStatus": {
+        "verificatieStatusCodelijst": {
+            "_ext": true,
+            "_type": "codeableConcept",
+            "text": null,
+            "coding": [
+                {
+                    "code": "UNK",
+                    "display": "Unknown",
+                    "system": "http://hl7.org/fhir/v3/NullFlavor",
+                    "userSelected": null
+                }
+            ]
+        }
+    },
+    "category": null,
+    "code": {
+        "_type": "codeableConcept",
+        "text": null,
+        "coding": [
+            {
+                "code": "31641000146105",
+                "display": "Fracture of wrist (disorder)",
+                "system": "http://snomed.info/sct",
+                "userSelected": null
+            }
+        ]
+    },
+    "bodySite": [
+        {
+            "_type": "codeableConcept",
+            "text": null,
+            "coding": [
+                {
+                    "code": "361289009",
+                    "display": "Entire wrist region",
+                    "system": "http://snomed.info/sct",
+                    "userSelected": null
+                }
+            ],
+            "laterality": [
+                {
+                    "_ext": true,
+                    "_type": "codeableConcept",
+                    "text": null,
+                    "coding": [
+                        {
+                            "code": "24028007",
+                            "display": "Right",
+                            "system": "http://snomed.info/sct",
+                            "userSelected": null
+                        }
+                    ]
+                }
+            ]
+        }
+    ],
+    "abatementDateTime": {
+        "_type": "dateTime",
+        "value": "2002"
+    },
+    "note": [
+        {
+            "_type": "annotation",
+            "time": null,
+            "text": "Gevallen op de kunstijsbaan",
+            "author": null
+        }
+    ]
+}
+""",
+    """
+{
+    "resourceType": "Condition",
+    "id": "zib-problem-01",
+    "meta": { "profile": ["http://nictiz.nl/fhir/StructureDefinition/zib-Problem"] },
+    "text": {
+        "status": "extensions",
+        "div": "<div xmlns=\"http://www.w3.org/1999/xhtml\"><table><caption>Aandoening. Subject: Johan XXX_Helleman. Id: 1d1451f3-8fdf-11ec-5384-020000000000 (urn:oid:2.16.840.1.113883.2.4.3.11.999.7.6), Status: actief / onbekend</caption><tfoot><tr><td colspan=\"2\">Gevallen op de kunstijsbaan</td></tr></tfoot><tbody><tr><th>Code</th><td><span title=\"Fracture of wrist (disorder) (31641000146105 - SNOMED CT)\">Fracture of wrist (disorder)</span></td></tr><tr><th>Eerste symptomen</th><td>2001</td></tr><tr><th>Oplossing/remissie</th><td>2002</td></tr></tbody></table></div>"
+    },
+    "identifier": [
+        {
+            "system": "urn:oid:2.16.840.1.113883.2.4.3.11.999.7.6",
+            "value": "1d1451f3-8fdf-11ec-5384-020000000000"
+        }
+    ],
+    "clinicalStatus": "active",
+    "_clinicalStatus": {
+        "extension": [
+            {
+                "url": "http://nictiz.nl/fhir/StructureDefinition/code-specification",
+                "valueCodeableConcept": {
+                    "coding": [
+                        {
+                            "system": "http://snomed.info/sct",
+                            "code": "55561003",
+                            "display": "Active"
+                        }
+                    ]
+                }
+            }
+        ]
+    },
+    "verificationStatus": "unknown",
+    "_verificationStatus": {
+        "extension": [
+            {
+                "url": "http://nictiz.nl/fhir/StructureDefinition/code-specification",
+                "valueCodeableConcept": {
+                    "coding": [
+                        {
+                            "system": "http://hl7.org/fhir/v3/NullFlavor",
+                            "code": "UNK",
+                            "display": "Unknown"
+                        }
+                    ]
+                }
+            }
+        ]
+    },
+    "code": {
+        "coding": [
+            {
+                "system": "http://snomed.info/sct",
+                "code": "31641000146105",
+                "display": "Fracture of wrist (disorder)"
+            }
+        ]
+    },
+    "bodySite": [
+        {
+            "extension": [
+                {
+                    "url": "http://nictiz.nl/fhir/StructureDefinition/BodySite-Qualifier",
+                    "valueCodeableConcept": {
+                        "coding": [
+                            {
+                                "system": "http://snomed.info/sct",
+                                "code": "24028007",
+                                "display": "Right"
+                            }
+                        ]
+                    }
+                }
+            ],
+            "coding": [
+                {
+                    "system": "http://snomed.info/sct",
+                    "code": "361289009",
+                    "display": "Entire wrist region"
+                }
+            ]
+        },
+        {
+            "coding": [
+                {
+                    "system": "http://snomed.info/sct",
+                    "code": "80891009",
+                    "display": "Hart"
+                }
+            ]
+        }
+    ],
+    "subject": { "reference": "Patient/nl-core-patient-01", "display": "Johan XXX_Helleman" },
+    "onsetDateTime": "2001",
+    "abatementDateTime": "2002",
+    "note": [{ "text": "Gevallen op de kunstijsbaan" }]
+}
+""" to """
+{
+    "id": "zib-problem-01",
+    "referenceId": "Condition/zib-problem-01",
+    "resourceType": "Condition",
+    "profile": "http://nictiz.nl/fhir/StructureDefinition/zib-Problem",
+    "fhirVersion": "R3",
+    "identifier": [
+        {
+            "_type": "identifier",
+            "use": null,
+            "system": "urn:oid:2.16.840.1.113883.2.4.3.11.999.7.6",
+            "value": "1d1451f3-8fdf-11ec-5384-020000000000",
+            "type": null
+        }
+    ],
+    "subject": {
+        "_type": "reference",
+        "reference": "Patient/nl-core-patient-01",
+        "display": "Johan XXX_Helleman"
+    },
+    "onsetDateTime": {
+        "_type": "dateTime",
+        "value": "2001"
+    },
+    "asserter": null,
+    "clinicalStatus": {
+        "problemStatusCodelist": {
+            "_ext": true,
+            "_type": "codeableConcept",
+            "text": null,
+            "coding": [
+                {
+                    "code": "55561003",
+                    "display": "Active",
+                    "system": "http://snomed.info/sct",
+                    "userSelected": null
+                }
+            ]
+        }
+    },
+    "verificationStatus": {
+        "verificatieStatusCodelijst": {
+            "_ext": true,
+            "_type": "codeableConcept",
+            "text": null,
+            "coding": [
+                {
+                    "code": "UNK",
+                    "display": "Unknown",
+                    "system": "http://hl7.org/fhir/v3/NullFlavor",
+                    "userSelected": null
+                }
+            ]
+        }
+    },
+    "category": null,
+    "code": {
+        "_type": "codeableConcept",
+        "text": null,
+        "coding": [
+            {
+                "code": "31641000146105",
+                "display": "Fracture of wrist (disorder)",
+                "system": "http://snomed.info/sct",
+                "userSelected": null
+            }
+        ]
+    },
+    "bodySite": [
+        {
+            "_type": "codeableConcept",
+            "text": null,
+            "coding": [
+                {
+                    "code": "361289009",
+                    "display": "Entire wrist region",
+                    "system": "http://snomed.info/sct",
+                    "userSelected": null
+                }
+            ],
+            "laterality": [
+                {
+                    "_ext": true,
+                    "_type": "codeableConcept",
+                    "text": null,
+                    "coding": [
+                        {
+                            "code": "24028007",
+                            "display": "Right",
+                            "system": "http://snomed.info/sct",
+                            "userSelected": null
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "_type": "codeableConcept",
+            "text": null,
+            "coding": [
+                {
+                    "code": "80891009",
+                    "display": "Hart",
+                    "system": "http://snomed.info/sct",
+                    "userSelected": null
+                }
+            ],
+            "laterality": []
+        }
+    ],
+    "abatementDateTime": {
+        "_type": "dateTime",
+        "value": "2002"
+    },
+    "note": [
+        {
+            "_type": "annotation",
+            "time": null,
+            "text": "Gevallen op de kunstijsbaan",
+            "author": null
+        }
+    ]
+}
+""",
+    """
+{
+    "resourceType": "Condition",
+    "id": "zib-problem-01",
+    "meta": { "profile": ["http://nictiz.nl/fhir/StructureDefinition/zib-Problem"] },
+    "text": {
+        "status": "extensions",
+        "div": "<div xmlns=\"http://www.w3.org/1999/xhtml\"><table><caption>Aandoening. Subject: Johan XXX_Helleman. Id: 1d1451f3-8fdf-11ec-5384-020000000000 (urn:oid:2.16.840.1.113883.2.4.3.11.999.7.6), Status: actief / onbekend</caption><tfoot><tr><td colspan=\"2\">Gevallen op de kunstijsbaan</td></tr></tfoot><tbody><tr><th>Code</th><td><span title=\"Fracture of wrist (disorder) (31641000146105 - SNOMED CT)\">Fracture of wrist (disorder)</span></td></tr><tr><th>Eerste symptomen</th><td>2001</td></tr><tr><th>Oplossing/remissie</th><td>2002</td></tr></tbody></table></div>"
+    },
+    "identifier": [
+        {
+            "system": "urn:oid:2.16.840.1.113883.2.4.3.11.999.7.6",
+            "value": "1d1451f3-8fdf-11ec-5384-020000000000"
+        }
+    ],
+    "clinicalStatus": "active",
+    "_clinicalStatus": {
+        "extension": [
+            {
+                "url": "http://nictiz.nl/fhir/StructureDefinition/code-specification",
+                "valueCodeableConcept": {
+                    "coding": [
+                        {
+                            "system": "http://snomed.info/sct",
+                            "code": "55561003",
+                            "display": "Active"
+                        }
+                    ]
+                }
+            }
+        ]
+    },
+    "verificationStatus": "unknown",
+    "_verificationStatus": {
+        "extension": [
+            {
+                "url": "http://nictiz.nl/fhir/StructureDefinition/code-specification",
+                "valueCodeableConcept": {
+                    "coding": [
+                        {
+                            "system": "http://hl7.org/fhir/v3/NullFlavor",
+                            "code": "UNK",
+                            "display": "Unknown"
+                        }
+                    ]
+                }
+            }
+        ]
+    },
+    "code": {
+        "coding": [
+            {
+                "system": "http://snomed.info/sct",
+                "code": "31641000146105",
+                "display": "Fracture of wrist (disorder)"
+            }
+        ]
+    },
+    "bodySite": [],
+    "subject": { "reference": "Patient/nl-core-patient-01", "display": "Johan XXX_Helleman" },
+    "onsetDateTime": "2001",
+    "abatementDateTime": "2002",
+    "note": [{ "text": "Gevallen op de kunstijsbaan" }]
+}
+""" to """
+{
+    "id": "zib-problem-01",
+    "referenceId": "Condition/zib-problem-01",
+    "resourceType": "Condition",
+    "profile": "http://nictiz.nl/fhir/StructureDefinition/zib-Problem",
+    "fhirVersion": "R3",
+    "identifier": [
+        {
+            "_type": "identifier",
+            "use": null,
+            "system": "urn:oid:2.16.840.1.113883.2.4.3.11.999.7.6",
+            "value": "1d1451f3-8fdf-11ec-5384-020000000000",
+            "type": null
+        }
+    ],
+    "subject": {
+        "_type": "reference",
+        "reference": "Patient/nl-core-patient-01",
+        "display": "Johan XXX_Helleman"
+    },
+    "onsetDateTime": {
+        "_type": "dateTime",
+        "value": "2001"
+    },
+    "asserter": null,
+    "clinicalStatus": {
+        "problemStatusCodelist": {
+            "_ext": true,
+            "_type": "codeableConcept",
+            "text": null,
+            "coding": [
+                {
+                    "code": "55561003",
+                    "display": "Active",
+                    "system": "http://snomed.info/sct",
+                    "userSelected": null
+                }
+            ]
+        }
+    },
+    "verificationStatus": {
+        "verificatieStatusCodelijst": {
+            "_ext": true,
+            "_type": "codeableConcept",
+            "text": null,
+            "coding": [
+                {
+                    "code": "UNK",
+                    "display": "Unknown",
+                    "system": "http://hl7.org/fhir/v3/NullFlavor",
+                    "userSelected": null
+                }
+            ]
+        }
+    },
+    "category": null,
+    "code": {
+        "_type": "codeableConcept",
+        "text": null,
+        "coding": [
+            {
+                "code": "31641000146105",
+                "display": "Fracture of wrist (disorder)",
+                "system": "http://snomed.info/sct",
+                "userSelected": null
+            }
+        ]
+    },
+    "bodySite": null,
+    "abatementDateTime": {
+        "_type": "dateTime",
+        "value": "2002"
+    },
+    "note": [
+        {
+            "_type": "annotation",
+            "time": null,
+            "text": "Gevallen op de kunstijsbaan",
+            "author": null
+        }
+    ]
+}
+""",
+)

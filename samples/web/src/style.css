@@ -46,24 +46,38 @@ h1 {
   color: var(--muted);
 }
 
+#output {
+  display: grid;
+  gap: 1rem;
+}
+
+.button {
+  padding: 0.75rem;
+  background: var(--accent);
+  border-radius: 0.5rem;
+  color: var(--background);
+  font-weight: 700;
+  text-align: center;
+  text-decoration: none;
+}
+
+.back {
+  justify-self: start;
+  color: var(--accent);
+}
+
 .card {
-  padding: 0 1.25rem;
+  margin: 0;
+  padding: 1rem 1.25rem;
   background: var(--card);
   border: 1px solid var(--border);
   border-radius: 1rem;
 }
 
-.card > p {
-  margin: 1rem 0;
-}
-
-.card dl {
-  margin: 0;
-  padding: 1rem 0;
-}
-
-.card dl + dl {
-  border-top: 1px solid var(--border);
+pre {
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
 }
 
 .field + .field {

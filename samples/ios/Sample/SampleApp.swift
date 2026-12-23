@@ -10,26 +10,23 @@ private let dvaTarget =
 struct SampleApp: App {
     var body: some Scene {
         WindowGroup {
-            ConditionsView()
+            HomeView()
         }
     }
 }
 
-struct ConditionsView: View {
-    @State private var conditions: [Condition]?
+struct HomeView: View {
+    @State private var fhirJson: String?
+    @State private var problems: [ZibProblem] = []
     @State private var errorMessage: String?
 
     var body: some View {
         NavigationView {
             List {
                 Section {
-                    if let conditions {
-                        if conditions.isEmpty {
-                            Text("No conditions found")
-                        }
-                        ForEach(Array(conditions.enumerated()), id: \.offset) { _, condition in
-                            ConditionRow(condition: condition)
-                        }
+                    if let fhirJson {
+                        NavigationLink("Toon FHIR-response") { FhirResponseView(json: fhirJson) }
+                        NavigationLink("Toon alle gegevens") { ProblemsView(problems: problems) }
                     } else if let errorMessage {
                         Text(errorMessage).foregroundColor(.red)
                     } else {
@@ -44,35 +41,88 @@ struct ConditionsView: View {
         .navigationViewStyle(.stack)
         .task {
             do {
-                conditions = try await FhirClient(authorization: authorization, dvaTarget: dvaTarget).getConditions()
+                let client = FhirClient(authorization: authorization, dvaTarget: dvaTarget)
+                let response = try await client.getConditionsResponse()
+                problems = try response.conditions.map { try ZibProblemKt.parseZibProblem(resource: $0) }
+                fhirJson = response.json
             } catch {
-                errorMessage = "Failed to fetch conditions: \(error.localizedDescription)"
+                errorMessage = "Ophalen mislukt: \(error.localizedDescription)"
             }
         }
     }
 }
 
-private struct ConditionRow: View {
-    let condition: Condition
+private struct FhirResponseView: View {
+    let json: String
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            field("Name:", condition.name)
-            field("Onset:", condition.onsetDateTime)
-            field("ID:", condition.id)
+        ScrollView {
+            Text(json)
+                .font(.caption.monospaced())
+                .textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding()
         }
-        .padding(.vertical, 4)
-        .accessibilityElement(children: .combine)
+        .navigationTitle("FHIR-response")
+    }
+}
+
+private struct ProblemsView: View {
+    let problems: [ZibProblem]
+
+    var body: some View {
+        List {
+            if problems.isEmpty {
+                Text("Geen gegevens gevonden")
+            }
+            ForEach(Array(problems.enumerated()), id: \.offset) { _, problem in
+                Section { ProblemFields(problem: problem) }
+            }
+        }
+        .navigationTitle("Alle gegevens")
+    }
+}
+
+/// Shows the same fields, labels and order as the MGO web app.
+private struct ProblemFields: View {
+    let problem: ZibProblem
+
+    private var fields: [(label: String, value: String?)] {
+        [
+            ("Aandoening", problem.code?.name),
+            ("Einddatum", problem.abatementDateTime?.value),
+            ("Extra uitleg", problem.note?.compactMap(\.text).joined(separator: "\n")),
+            ("Identificatie", problem.identifier?.compactMap(\.value).joined(separator: ", ")),
+            ("Onderwerp", problem.subject.flatMap { $0.display ?? $0.reference }),
+            ("Probleemstatus", problem.clinicalStatus.problemStatusCodelist?.name),
+            ("Soort klacht", problem.category?.map(\.name).joined(separator: ", ")),
+            ("Startdatum", problem.onsetDateTime?.value),
+            ("Vastgelegd door (zorgverlener)", problem.asserter.flatMap { $0.display ?? $0.reference }),
+            ("Verificatie status codelijst", problem.verificationStatus.verificatieStatusCodelijst?.name),
+            ("Aangedane kant", problem.bodySite?.flatMap(\.laterality).map(\.name).joined(separator: ", ")),
+            ("Locatie in het lichaam", problem.bodySite?.map { $0.text ?? $0.coding.names }.joined(separator: ", ")),
+        ]
     }
 
-    private func field(_ label: String, _ value: String?) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(label)
-                .font(.subheadline.bold())
-                .foregroundColor(.brand)
-            Text(value ?? "Unknown")
+    var body: some View {
+        ForEach(fields, id: \.label) { label, value in
+            VStack(alignment: .leading, spacing: 2) {
+                Text("\(label):")
+                    .font(.subheadline.bold())
+                    .foregroundColor(.brand)
+                Text(value.flatMap { $0.isEmpty ? nil : $0 } ?? "Niet ingevuld")
+            }
+            .accessibilityElement(children: .combine)
         }
     }
+}
+
+private extension MgoCodeableConcept {
+    var name: String { text ?? coding.names }
+}
+
+private extension [MgoCoding] {
+    var names: String { compactMap { $0.display ?? $0.code }.joined(separator: ", ") }
 }
 
 private extension Color {

@@ -9,6 +9,14 @@ a patient's medical complaints (FHIR `Condition` resources) from the MGO test en
 - `authorization`: the full `Authorization` header value, including the scheme (such as `Basic`).
 - `dvaTarget`: the encrypted (JWE) `X-MGO-DVA-TARGET` header value.
 
+`Condition` and its data types follow FHIR 3.0 (STU3) and are the same classes on every platform.
+
+`parseZibProblem` converts a `Condition` to `ZibProblem`, the Dutch zib (HCIM)
+[Problem v4.1 (2017)](https://zibs.nl/wiki/Problem-v4.1(2017EN)). The JSON is the same as that of `zibProblem` in the
+[MGO web app](https://github.com/minvws/nl-mgo-app-web); the tests use the fixtures of that project.
+
+In TypeScript, lists are Kotlin lists: call `asJsReadonlyArrayView()` to use them as an array.
+
 HTTP requests go through Ktor, backed by each platform's native library: OkHttp (Android), URLSession (iOS) and fetch (web).
 
 ## Building the packages
@@ -31,7 +39,8 @@ If `xcode-select` points to the Command Line Tools, prefix the command with
 ## Samples
 
 The projects in `samples/` are independent of the KMP build and only use the packages in `dist/`.
-Each sample calls `getConditions()` on launch and shows the result on screen. The authorization and DVA target
+Each sample calls `getConditionsResponse()` on launch. One button then opens the FHIR response and another
+("Toon alle gegevens") the zibs that `parseZibProblem` makes of it. The authorization and DVA target
 for the test environment are hardcoded in the samples.
 Build the packages first, or extract the GitHub artifacts into `dist/android`, `dist/ios` and `dist/web`.
 

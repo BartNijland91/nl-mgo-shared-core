@@ -2,38 +2,49 @@ package nl.rijksoverheid.mgo.sample
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
-import nl.rijksoverheid.mgo.sharedcore.Condition
 import nl.rijksoverheid.mgo.sharedcore.FhirClient
+import nl.rijksoverheid.mgo.sharedcore.MgoCodeableConcept
+import nl.rijksoverheid.mgo.sharedcore.MgoCoding
+import nl.rijksoverheid.mgo.sharedcore.ZibProblem
+import nl.rijksoverheid.mgo.sharedcore.parseZibProblem
 
 // Values for the MGO test environment.
 private const val AUTHORIZATION = "Basic bWdvOmhlYWx0aHlvdmVyemljaHQ="
@@ -52,10 +63,16 @@ private val DarkColors = darkColorScheme(
     surfaceContainer = Color(0xFF1B2128),
 )
 
-private sealed interface ConditionsState {
-    data object Loading : ConditionsState
-    data class Loaded(val conditions: List<Condition>) : ConditionsState
-    data class Failed(val message: String?) : ConditionsState
+private enum class Screen(val title: String) {
+    Home("Shared Core"),
+    FhirResponse("FHIR-response"),
+    Problems("Alle gegevens"),
+}
+
+private sealed interface LoadState {
+    data object Loading : LoadState
+    data class Loaded(val fhirJson: String, val problems: List<ZibProblem>) : LoadState
+    data class Failed(val message: String?) : LoadState
 }
 
 class MainActivity : ComponentActivity() {
@@ -64,102 +81,136 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             MaterialTheme(colorScheme = if (isSystemInDarkTheme()) DarkColors else LightColors) {
-                ConditionsScreen()
+                Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    SampleApp()
+                }
             }
         }
     }
 }
 
 @Composable
-private fun ConditionsScreen() {
-    val state by produceState<ConditionsState>(ConditionsState.Loading) {
+private fun SampleApp() {
+    val state by produceState<LoadState>(LoadState.Loading) {
         value = try {
-            ConditionsState.Loaded(FhirClient(AUTHORIZATION, DVA_TARGET).getConditions())
+            val response = FhirClient(AUTHORIZATION, DVA_TARGET).getConditionsResponse()
+            LoadState.Loaded(response.json, response.conditions.map(::parseZibProblem))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            ConditionsState.Failed(e.message)
+            LoadState.Failed(e.message)
         }
     }
+    var screen by remember { mutableStateOf(Screen.Home) }
+    BackHandler(enabled = screen != Screen.Home) { screen = Screen.Home }
 
-    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        Column(
-            modifier = Modifier
-                .verticalScroll(rememberScrollState())
-                .safeDrawingPadding()
-                .padding(horizontal = 16.dp, vertical = 24.dp),
-        ) {
-            Text(
-                text = "Shared Core",
-                style = MaterialTheme.typography.headlineLarge,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary,
-            )
-            Text(
-                text = "Android sample · OkHttp",
-                modifier = Modifier.padding(top = 4.dp, bottom = 24.dp),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            ConditionsCard(state)
+    when (val current = state) {
+        LoadState.Loading -> ScreenLayout(Screen.Home) {
+            CircularProgressIndicator(modifier = Modifier.align(Alignment.CenterHorizontally))
+        }
+        is LoadState.Failed -> ScreenLayout(Screen.Home) {
+            Text(text = "Ophalen mislukt: ${current.message}", color = MaterialTheme.colorScheme.error)
+        }
+        is LoadState.Loaded -> when (screen) {
+            Screen.Home -> ScreenLayout(screen) {
+                Button(onClick = { screen = Screen.FhirResponse }, modifier = Modifier.fillMaxWidth()) {
+                    Text("Toon FHIR-response")
+                }
+                Button(onClick = { screen = Screen.Problems }, modifier = Modifier.fillMaxWidth()) {
+                    Text("Toon alle gegevens")
+                }
+            }
+            Screen.FhirResponse -> ScreenLayout(screen, onBack = { screen = Screen.Home }) {
+                ContentCard {
+                    SelectionContainer {
+                        Text(
+                            text = current.fhirJson,
+                            style = MaterialTheme.typography.bodySmall,
+                            fontFamily = FontFamily.Monospace,
+                        )
+                    }
+                }
+            }
+            Screen.Problems -> ScreenLayout(screen, onBack = { screen = Screen.Home }) {
+                if (current.problems.isEmpty()) Text("Geen gegevens gevonden")
+                current.problems.forEach { ProblemCard(it) }
+            }
         }
     }
 }
 
 @Composable
-private fun ConditionsCard(state: ConditionsState) {
+private fun ScreenLayout(screen: Screen, onBack: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        modifier = Modifier
+            .verticalScroll(remember(screen) { ScrollState(0) })
+            .safeDrawingPadding()
+            .padding(horizontal = 16.dp, vertical = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        if (onBack != null) TextButton(onClick = onBack) { Text("Terug") }
+        Column {
+            Text(
+                text = screen.title,
+                style = MaterialTheme.typography.headlineLarge,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary,
+            )
+            Text(text = "Android sample · OkHttp", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        content()
+    }
+}
+
+@Composable
+private fun ContentCard(content: @Composable ColumnScope.() -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
     ) {
-        when (state) {
-            ConditionsState.Loading -> CircularProgressIndicator(
-                modifier = Modifier.padding(24.dp).align(Alignment.CenterHorizontally),
-            )
-            is ConditionsState.Failed -> Text(
-                text = "Failed to fetch conditions: ${state.message}",
-                modifier = Modifier.padding(16.dp),
-                color = MaterialTheme.colorScheme.error,
-            )
-            is ConditionsState.Loaded -> {
-                if (state.conditions.isEmpty()) {
-                    Text(text = "No conditions found", modifier = Modifier.padding(16.dp))
-                }
-                state.conditions.forEachIndexed { index, condition ->
-                    if (index > 0) {
-                        HorizontalDivider(
-                            modifier = Modifier.padding(horizontal = 16.dp),
-                            color = MaterialTheme.colorScheme.outlineVariant,
-                        )
-                    }
-                    ConditionRow(condition)
-                }
-            }
-        }
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            content = content,
+        )
     }
 }
 
+/** Shows the same fields, labels and order as the MGO web app. */
 @Composable
-private fun ConditionRow(condition: Condition) {
-    Column(
-        modifier = Modifier.padding(16.dp).semantics(mergeDescendants = true) {},
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Field("Name:", condition.name)
-        Field("Onset:", condition.onsetDateTime)
-        Field("ID:", condition.id)
+private fun ProblemCard(problem: ZibProblem) {
+    ContentCard {
+        Field("Aandoening", problem.code?.name)
+        Field("Einddatum", problem.abatementDateTime?.value)
+        Field("Extra uitleg", problem.note?.mapNotNull { it.text }?.joinToString("\n"))
+        Field("Identificatie", problem.identifier?.mapNotNull { it.value }?.joinToString())
+        Field("Onderwerp", problem.subject?.let { it.display ?: it.reference })
+        Field("Probleemstatus", problem.clinicalStatus.problemStatusCodelist?.name)
+        Field("Soort klacht", problem.category?.joinToString { it.name })
+        Field("Startdatum", problem.onsetDateTime?.value)
+        Field("Vastgelegd door (zorgverlener)", problem.asserter?.let { it.display ?: it.reference })
+        Field("Verificatie status codelijst", problem.verificationStatus.verificatieStatusCodelijst?.name)
+        Field("Aangedane kant", problem.bodySite?.flatMap { it.laterality }?.joinToString { it.name })
+        Field("Locatie in het lichaam", problem.bodySite?.joinToString { it.text ?: it.coding.names })
     }
 }
 
 @Composable
 private fun Field(label: String, value: String?) {
-    Column {
+    Column(modifier = Modifier.semantics(mergeDescendants = true) {}) {
         Text(
-            text = label,
+            text = "$label:",
             style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.primary,
         )
-        Text(text = value ?: "Unknown", style = MaterialTheme.typography.bodyLarge)
+        Text(text = value.orEmpty().ifEmpty { "Niet ingevuld" }, style = MaterialTheme.typography.bodyLarge)
     }
 }
+
+private val MgoCodeableConcept.name: String
+    get() = text ?: coding.names
+
+private val List<MgoCoding>.names: String
+    get() = mapNotNull { it.display ?: it.code }.joinToString()
